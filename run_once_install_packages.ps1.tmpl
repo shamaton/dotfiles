@@ -1,73 +1,112 @@
 {{- if eq .chezmoi.os "windows" -}}
-# Install Scoop
-if (-not (Get-Command scoop -ErrorAction SilentlyContinue)) {
+$ErrorActionPreference = "Stop"
+
+$ZshCustom = if ($env:ZSH_CUSTOM) { $env:ZSH_CUSTOM } else { "$env:USERPROFILE\.oh-my-zsh\custom" }
+
+# Run a native command and stop on a non-zero exit code
+function Invoke-Native {
+  & $args[0] $args[1..($args.Count - 1)]
+  if ($LASTEXITCODE -ne 0) {
+    throw "'$($args -join ' ')' failed with exit code $LASTEXITCODE"
+  }
+}
+
+function Install-Scoop {
+  if (Get-Command scoop -ErrorAction SilentlyContinue) { return }
   Write-Host "Installing Scoop..."
   Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
   Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
+  $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
 }
 
-# Add extras bucket (required for btop, zellij, etc.)
-scoop bucket add extras 2>$null
+function Install-ScoopPackages {
+  scoop bucket add extras 2>$null
 
-# Install packages
-Write-Host "Installing packages via Scoop..."
-scoop install neovim bat eza chezmoi direnv mise gnupg
+  # Skip git if already installed (e.g. Git for Windows)
+  $packages = @("mise", "eza", "gnupg")
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    $packages = @("git") + $packages
+  }
+  Write-Host "Installing packages via Scoop..."
+  scoop install @packages
 
-# btop: scoop manifest has a known bug creating btop.conf (already exists after extraction)
-# Install and suppress the non-fatal exit code
-Write-Host "Installing btop..."
-scoop install btop
-if ($LASTEXITCODE -ne 0) {
-  Write-Warning "btop installation completed with warnings (known scoop manifest issue)."
+  # btop: scoop manifest has a known bug creating btop.conf (already exists after extraction)
+  Write-Host "Installing btop..."
+  scoop install btop
+  if ($LASTEXITCODE -ne 0) {
+    Write-Warning "btop installation completed with warnings (known scoop manifest issue)."
+  }
+
+  $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
 }
 
-Write-Host "Installing zellij..."
-scoop install zellij
-if ($LASTEXITCODE -ne 0) {
-  Write-Warning "zellij installation completed with warnings."
+# Import Node.js release team GPG keys for mise signature verification
+function Import-NodeGpgKeys {
+  Write-Host "Importing Node.js GPG keys..."
+  gpgconf --kill all 2>$null
+  $base = "https://raw.githubusercontent.com/nodejs/release-keys/main"
+  $keys = (Invoke-RestMethod "$base/keys.list") -split "\r?\n" | Where-Object { $_ }
+  foreach ($key in $keys) {
+    $asc = Join-Path $env:TEMP "$key.asc"
+    Invoke-WebRequest "$base/keys/$key.asc" -OutFile $asc
+    Invoke-Native gpg --import $asc
+    Remove-Item $asc -Force
+  }
 }
 
-# Install mise-managed tools
-Write-Host "Installing mise-managed tools..."
-mise install
+function Install-MiseTools {
+  Write-Host "Installing mise-managed tools..."
+  Invoke-Native mise install
+}
 
-# Install oh-my-zsh
-if (-not (Test-Path "$env:USERPROFILE\.oh-my-zsh")) {
+function Install-OhMyZsh {
+  if (Test-Path "$env:USERPROFILE\.oh-my-zsh") { return }
   Write-Host "Installing oh-my-zsh..."
-  $env:RUNZSH = "no"
-  $env:CHSH = "no"
-  $env:KEEP_ZSHRC = "yes"
-  sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+  Invoke-Native git clone --depth=1 https://github.com/ohmyzsh/ohmyzsh.git "$env:USERPROFILE\.oh-my-zsh"
 }
 
-# Install zsh theme and plugins
-$ZSH_CUSTOM = if ($env:ZSH_CUSTOM) { $env:ZSH_CUSTOM } else { "$env:USERPROFILE\.oh-my-zsh\custom" }
-
-if (-not (Test-Path "$ZSH_CUSTOM\themes\powerlevel10k")) {
-  Write-Host "Installing Powerlevel10k theme..."
-  git clone --depth=1 https://github.com/romkatv/powerlevel10k.git "$ZSH_CUSTOM\themes\powerlevel10k"
+# Usage: Clone-IfMissing <dest> <git clone args...>
+function Clone-IfMissing {
+  param([string]$Dest, [string[]]$CloneArgs)
+  if (Test-Path $Dest) { return }
+  Write-Host "Installing $(Split-Path $Dest -Leaf)..."
+  Invoke-Native git clone @CloneArgs $Dest
 }
 
-if (-not (Test-Path "$ZSH_CUSTOM\plugins\zsh-autosuggestions")) {
-  Write-Host "Installing zsh-autosuggestions..."
-  git clone https://github.com/zsh-users/zsh-autosuggestions "$ZSH_CUSTOM\plugins\zsh-autosuggestions"
+function Install-ZshPlugins {
+  Clone-IfMissing "$ZshCustom\themes\powerlevel10k" `
+    @("--depth=1", "https://github.com/romkatv/powerlevel10k.git")
+  Clone-IfMissing "$ZshCustom\plugins\zsh-autosuggestions" `
+    @("https://github.com/zsh-users/zsh-autosuggestions")
+  Clone-IfMissing "$ZshCustom\plugins\zsh-syntax-highlighting" `
+    @("https://github.com/zsh-users/zsh-syntax-highlighting")
+  Clone-IfMissing "$ZshCustom\plugins\zsh-history-substring-search" `
+    @("https://github.com/zsh-users/zsh-history-substring-search")
+  Clone-IfMissing "$ZshCustom\plugins\zsh-abbr" `
+    @("--recurse-submodules", "--single-branch", "--branch", "v6", "--depth", "1", "https://github.com/olets/zsh-abbr")
 }
 
-if (-not (Test-Path "$ZSH_CUSTOM\plugins\zsh-syntax-highlighting")) {
-  Write-Host "Installing zsh-syntax-highlighting..."
-  git clone https://github.com/zsh-users/zsh-syntax-highlighting "$ZSH_CUSTOM\plugins\zsh-syntax-highlighting"
+function Install-MiseCompletion {
+  Write-Host "Installing mise zsh completion..."
+  $dir = "$ZshCustom\completions"
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  $content = (& mise completion zsh) -join "`n"
+  if ($LASTEXITCODE -ne 0) { throw "mise completion zsh failed" }
+  [IO.File]::WriteAllText("$dir\_mise", $content + "`n", (New-Object Text.UTF8Encoding $false))
+  Remove-Item "$env:USERPROFILE\.zcompdump*" -Force -ErrorAction SilentlyContinue
 }
 
-if (-not (Test-Path "$ZSH_CUSTOM\plugins\zsh-history-substring-search")) {
-  Write-Host "Installing zsh-history-substring-search..."
-  git clone https://github.com/zsh-users/zsh-history-substring-search "$ZSH_CUSTOM\plugins\zsh-history-substring-search"
-}
+Install-Scoop
+Install-ScoopPackages
+Import-NodeGpgKeys
+Install-MiseTools
+Install-OhMyZsh
+Install-ZshPlugins
+Install-MiseCompletion
 
-if (-not (Test-Path "$ZSH_CUSTOM\plugins\zsh-abbr")) {
-  Write-Host "Installing zsh-abbr..."
-  git clone --recurse-submodules --single-branch --branch v6 --depth 1 https://github.com/olets/zsh-abbr "$ZSH_CUSTOM\plugins\zsh-abbr"
+if (-not (Get-Command zsh -ErrorAction SilentlyContinue)) {
+  Write-Warning "zsh was not found in PATH. Install zsh separately to use this configuration."
 }
 
 Write-Host "Setup complete."
-exit 0
 {{- end }}
