@@ -1,7 +1,7 @@
 eval "$(mise activate zsh --shims)"
 eval "$(direnv hook zsh)"
 
-export PATH="$PATH:$(go env GOPATH)/bin"
+export PATH="$PATH:$HOME/go/bin"
 export PATH="$PATH:$HOME/.cargo/bin"
 
 export GHQ_ROOT="$HOME/works"
