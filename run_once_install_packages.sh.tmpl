@@ -22,6 +22,7 @@ main() {
   remove_installer_chezmoi
   install_oh_my_zsh
   install_zsh_plugins
+  install_mise_completion
   echo "Setup complete."
 
   if [[ "$OS" == "linux" ]]; then
@@ -114,6 +115,14 @@ install_zsh_plugins() {
     https://github.com/zsh-users/zsh-history-substring-search
   clone_if_missing "$ZSH_CUSTOM/plugins/zsh-abbr" \
     --recurse-submodules --single-branch --branch v6 --depth 1 https://github.com/olets/zsh-abbr
+}
+
+install_mise_completion() {
+  echo "Installing mise zsh completion..."
+  mkdir -p "$ZSH_CUSTOM/completions"
+  mise completion zsh > "$ZSH_CUSTOM/completions/_mise"
+  # Drop stale completion cache so the new completion is picked up
+  rm -f "$HOME"/.zcompdump*
 }
 
 set_default_shell_to_zsh() {
