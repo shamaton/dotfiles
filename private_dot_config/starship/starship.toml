@@ -38,15 +38,12 @@ Linux = "\uf17c"
 
 [directory]
 style = "fg:#0a96d6 bg:#303030"
-format = "[ \uf115 $path ]($style)"
+format = "[ $path ]($style)"
 truncation_length = 4
 truncation_symbol = "…/"
 truncate_to_repo = false
 use_os_path_sep = false   # Windows でも区切りを / で表示する
 home_symbol = "~"
-
-[directory.substitutions]
-"~" = "\uf015 ~"
 
 [fill]
 symbol = " "
