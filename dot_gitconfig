@@ -38,3 +38,5 @@
         path = ~/.gitconfig.local
 [includeIf "gitdir:~/works/github.com/"]
         path = ~/.gitconfig-github
+[includeIf "gitdir:~/.local/share/chezmoi/"]
+        path = ~/.gitconfig-github
