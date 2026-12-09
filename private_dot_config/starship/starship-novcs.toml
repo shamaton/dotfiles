@@ -1,0 +1,60 @@
+# 試験用 Starship 設定 (p10k の構成に近づけたもの)
+"$schema" = 'https://starship.rs/config-schema.json'
+
+add_newline = true
+command_timeout = 1000
+
+# 1 行目: 左に OS アイコン / ディレクトリ / git、$fill を挟んで右端に終了コード / 実行時間 / ジョブ / 各種環境
+# 2 行目: プロンプト記号
+# ※ right_format (RPROMPT) を使うと starship が毎回 2 回起動するため、$fill で 1 回にまとめている
+format = """
+$os$directory\
+$fill\
+$status$cmd_duration$jobs$direnv$python$nodejs$golang$rust$aws$kubernetes$terraform$time
+$character"""
+
+[fill]
+symbol = " "
+
+[os]
+disabled = false
+style = "bold blue"
+
+[directory]
+truncation_length = 4
+truncate_to_repo = false
+use_os_path_sep = false   # Windows でも区切りを / で表示する
+style = "bold cyan"
+
+[git_branch]
+format = "[$symbol$branch(:$remote_branch)]($style) "
+style = "bold green"
+
+[git_status]
+format = '([\[$all_status$ahead_behind\]]($style) )'
+style = "bold yellow"
+# Windows では untracked の走査が重いので、必要なら有効化を検討
+# untracked = ""
+
+[character]
+success_symbol = "[❯](bold green)"
+error_symbol = "[❯](bold red)"
+
+[status]
+disabled = false
+format = "[✘ $status]($style) "
+
+[cmd_duration]
+min_time = 3000
+format = "[ $duration]($style) "
+style = "yellow"
+
+[jobs]
+symbol = "⚙ "
+
+[direnv]
+disabled = false
+format = "[$symbol$loaded/$allowed]($style) "
+
+[time]
+disabled = true
