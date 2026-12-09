@@ -72,6 +72,11 @@ setopt EXTENDED_HISTORY     # タイムスタンプ付きで記録
 # --- 動作設定 ---
 setopt AUTO_CD  # ディレクトリ名だけで cd できる
 
+# --- zsh-abbr は使わない ---
+# (Windows ではスペース押下ごとに fork が走り、0.3〜0.5 秒の入力遅延になるため削除した)
+# 外部の設定ファイル (company など) に残る `abbr load` がエラーにならないよう、何もしない関数を置く
+function abbr() { : }
+
 # --- 追加設定の読み込み ---
 if [[ -f "$HOME/.config/my-zsh/entry.zsh" ]]; then
   source "$HOME/.config/my-zsh/entry.zsh"

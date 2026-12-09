@@ -13,8 +13,6 @@ export PATH="$PATH:$HOME/go/bin"
 export PATH="$PATH:$HOME/.cargo/bin"
 
 export GHQ_ROOT="$HOME/works"
-export ABBR_USER_ABBREVIATIONS_FILE="$HOME/.config/my-zsh/abbreviations"
-abbr load
 
 alias ls='eza --icons --color=always --group-directories-first'
 alias ccat='bat --color=always'

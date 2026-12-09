@@ -20,7 +20,6 @@ ohmyzsh/ohmyzsh path:plugins/docker
 
 # --- 補助プラグイン ---
 zsh-users/zsh-autosuggestions
-olets/zsh-abbr
 # syntax-highlighting は history-substring-search より前に読み込む
 zsh-users/zsh-syntax-highlighting
 zsh-users/zsh-history-substring-search
