@@ -25,7 +25,13 @@ COMPLETION_WAITING_DOTS="true"
 HIST_STAMPS="yyyy-mm-dd"
 HISTFILE="$HOME/.zsh_history"
 
+# zsh-autosuggestions: プロンプト毎のウィジェット再バインドを止める (プラグイン読み込み前に設定)
+ZSH_AUTOSUGGEST_MANUAL_REBIND=1
+
 autoload -Uz add-zsh-hook
+
+# 外部コマンドの init 出力をキャッシュする関数 (_cache_eval) を定義
+source "$HOME/.config/my-zsh/cache-eval.zsh"
 
 # --- Antidote (プラグイン管理) ---
 # plugins.txt が更新されたときだけ静的ファイルを再生成する
@@ -99,6 +105,8 @@ function _starship_update_vcs_mode() {
 add-zsh-hook chpwd _starship_update_vcs_mode
 _starship_update_vcs_mode
 
-eval "$(starship init zsh)"
+# init 出力をキャッシュ。PROMPT2 は起動時に starship を呼ぶので除外して自前で設定する
+_cache_eval -x 'PROMPT2=' starship starship init zsh --print-full-init
+PROMPT2='%F{yellow}∙%f '
 # 右プロンプトは使わない (starship.toml で $fill により 1 行目右端に表示し、プロセス起動を 1 回にする)
 unset RPROMPT

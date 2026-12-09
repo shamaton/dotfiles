@@ -1,5 +1,5 @@
 # fzf shell integration
-source <(fzf --zsh)
+_cache_eval fzf fzf --zsh
 
 # fzf default UI
 export FZF_DEFAULT_OPTS='
