@@ -4,6 +4,7 @@
 #
 # 次のいずれかでキャッシュを再生成する:
 #   - キャッシュが無い
+#   - コマンドのパスが生成時と異なる (インストール方法を変えた)
 #   - コマンド本体 (または shim) がキャッシュより新しい (アップデートされた)
 #   - ~/.zshrc がキャッシュより新しい
 # 手動で作り直す場合: zsh-clear-cache
@@ -20,14 +21,18 @@ function _cache_eval() {
   local bin=${commands[$1]}
   [[ -n $bin ]] || return 1
 
-  if [[ ! -s $cache || $bin -nt $cache || ${ZDOTDIR:-$HOME}/.zshrc -nt $cache ]]; then
+  # 1 行目に生成時のコマンドパスを記録し、パスが変わったら (インストール方法の変更など) 再生成する
+  local header="# bin: $bin" first=
+  [[ -s $cache ]] && read -r first < "$cache"
+
+  if [[ $first != "$header" || $bin -nt $cache || ${ZDOTDIR:-$HOME}/.zshrc -nt $cache ]]; then
     local out
     out=$("$@" 2>/dev/null) || return 1
     if [[ -n $exclude ]]; then
       local -a lines=("${(@f)out}")
       out=${(F)${(@)lines:#*${exclude}*}}
     fi
-    print -r -- "$out" >| "$cache"
+    print -r -- "$header"$'\n'"$out" >| "$cache"
     zcompile -R "$cache" 2>/dev/null
   fi
   source "$cache"
