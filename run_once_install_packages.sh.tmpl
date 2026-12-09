@@ -4,12 +4,13 @@ set -euo pipefail
 
 OS="{{ .chezmoi.os }}"
 
-BREW_PACKAGES=(eza btop)
+BREW_PACKAGES=(eza btop starship)
 if [[ "$OS" == "linux" ]]; then
   BREW_PACKAGES+=(gnupg)
 fi
 
-ZSH_CUSTOM="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"
+ANTIDOTE_DIR="$HOME/.antidote"
+ZSH_COMPLETIONS_DIR="$HOME/.local/share/zsh/completions"
 
 main() {
   install_homebrew
@@ -20,8 +21,7 @@ main() {
   fi
   install_mise_tools
   remove_installer_chezmoi
-  install_oh_my_zsh
-  install_zsh_plugins
+  install_antidote
   install_mise_completion
   echo "Setup complete."
 
@@ -87,42 +87,20 @@ remove_installer_chezmoi() {
   fi
 }
 
-install_oh_my_zsh() {
-  if [[ ! -d "$HOME/.oh-my-zsh" ]]; then
-    echo "Installing oh-my-zsh..."
-    RUNZSH=no CHSH=no KEEP_ZSHRC=yes sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+# zsh plugin manager (plugins themselves are cloned by antidote on first zsh start)
+install_antidote() {
+  if [[ ! -d "$ANTIDOTE_DIR" ]]; then
+    echo "Installing antidote..."
+    git clone --depth=1 https://github.com/mattmc3/antidote.git "$ANTIDOTE_DIR"
   fi
-}
-
-# Usage: clone_if_missing <dest> <git clone args...>
-clone_if_missing() {
-  local dest="$1"
-  shift
-  if [[ ! -d "$dest" ]]; then
-    echo "Installing $(basename "$dest")..."
-    git clone "$@" "$dest"
-  fi
-}
-
-install_zsh_plugins() {
-  clone_if_missing "$ZSH_CUSTOM/themes/powerlevel10k" \
-    --depth=1 https://github.com/romkatv/powerlevel10k.git
-  clone_if_missing "$ZSH_CUSTOM/plugins/zsh-autosuggestions" \
-    https://github.com/zsh-users/zsh-autosuggestions
-  clone_if_missing "$ZSH_CUSTOM/plugins/zsh-syntax-highlighting" \
-    https://github.com/zsh-users/zsh-syntax-highlighting
-  clone_if_missing "$ZSH_CUSTOM/plugins/zsh-history-substring-search" \
-    https://github.com/zsh-users/zsh-history-substring-search
-  clone_if_missing "$ZSH_CUSTOM/plugins/zsh-abbr" \
-    --recurse-submodules --single-branch --branch v6 --depth 1 https://github.com/olets/zsh-abbr
 }
 
 install_mise_completion() {
   echo "Installing mise zsh completion..."
-  mkdir -p "$ZSH_CUSTOM/completions"
-  mise completion zsh > "$ZSH_CUSTOM/completions/_mise"
+  mkdir -p "$ZSH_COMPLETIONS_DIR"
+  mise completion zsh > "$ZSH_COMPLETIONS_DIR/_mise"
   # Drop stale completion cache so the new completion is picked up
-  rm -f "$HOME"/.zcompdump*
+  rm -f "${XDG_CACHE_HOME:-$HOME/.cache}"/zsh/.zcompdump*
 }
 
 set_default_shell_to_zsh() {

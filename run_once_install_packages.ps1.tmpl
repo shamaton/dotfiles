@@ -1,7 +1,8 @@
 {{- if eq .chezmoi.os "windows" -}}
 $ErrorActionPreference = "Stop"
 
-$ZshCustom = if ($env:ZSH_CUSTOM) { $env:ZSH_CUSTOM } else { "$env:USERPROFILE\.oh-my-zsh\custom" }
+$AntidoteDir = "$env:USERPROFILE\.antidote"
+$ZshCompletionsDir = "$env:USERPROFILE\.local\share\zsh\completions"
 
 # Run a native command and stop on a non-zero exit code
 function Invoke-Native {
@@ -23,7 +24,7 @@ function Install-ScoopPackages {
   scoop bucket add extras 2>$null
 
   # Skip git if already installed (e.g. Git for Windows)
-  $packages = @("mise", "eza", "gnupg")
+  $packages = @("mise", "eza", "gnupg", "starship")
   if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     $packages = @("git") + $packages
   }
@@ -59,49 +60,28 @@ function Install-MiseTools {
   Invoke-Native mise install
 }
 
-function Install-OhMyZsh {
-  if (Test-Path "$env:USERPROFILE\.oh-my-zsh") { return }
-  Write-Host "Installing oh-my-zsh..."
-  Invoke-Native git clone --depth=1 https://github.com/ohmyzsh/ohmyzsh.git "$env:USERPROFILE\.oh-my-zsh"
-}
-
-# Usage: Clone-IfMissing <dest> <git clone args...>
-function Clone-IfMissing {
-  param([string]$Dest, [string[]]$CloneArgs)
-  if (Test-Path $Dest) { return }
-  Write-Host "Installing $(Split-Path $Dest -Leaf)..."
-  Invoke-Native git clone @CloneArgs $Dest
-}
-
-function Install-ZshPlugins {
-  Clone-IfMissing "$ZshCustom\themes\powerlevel10k" `
-    @("--depth=1", "https://github.com/romkatv/powerlevel10k.git")
-  Clone-IfMissing "$ZshCustom\plugins\zsh-autosuggestions" `
-    @("https://github.com/zsh-users/zsh-autosuggestions")
-  Clone-IfMissing "$ZshCustom\plugins\zsh-syntax-highlighting" `
-    @("https://github.com/zsh-users/zsh-syntax-highlighting")
-  Clone-IfMissing "$ZshCustom\plugins\zsh-history-substring-search" `
-    @("https://github.com/zsh-users/zsh-history-substring-search")
-  Clone-IfMissing "$ZshCustom\plugins\zsh-abbr" `
-    @("--recurse-submodules", "--single-branch", "--branch", "v6", "--depth", "1", "https://github.com/olets/zsh-abbr")
+# zsh plugin manager (plugins themselves are cloned by antidote on first zsh start)
+function Install-Antidote {
+  if (Test-Path $AntidoteDir) { return }
+  Write-Host "Installing antidote..."
+  Invoke-Native git clone --depth=1 https://github.com/mattmc3/antidote.git $AntidoteDir
 }
 
 function Install-MiseCompletion {
   Write-Host "Installing mise zsh completion..."
-  $dir = "$ZshCustom\completions"
-  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  New-Item -ItemType Directory -Force -Path $ZshCompletionsDir | Out-Null
   $content = (& mise completion zsh) -join "`n"
   if ($LASTEXITCODE -ne 0) { throw "mise completion zsh failed" }
-  [IO.File]::WriteAllText("$dir\_mise", $content + "`n", (New-Object Text.UTF8Encoding $false))
-  Remove-Item "$env:USERPROFILE\.zcompdump*" -Force -ErrorAction SilentlyContinue
+  [IO.File]::WriteAllText("$ZshCompletionsDir\_mise", $content + "`n", (New-Object Text.UTF8Encoding $false))
+  # Drop stale completion cache so the new completion is picked up
+  Remove-Item "$env:USERPROFILE\.cache\zsh\.zcompdump*" -Force -ErrorAction SilentlyContinue
 }
 
 Install-Scoop
 Install-ScoopPackages
 Import-NodeGpgKeys
 Install-MiseTools
-Install-OhMyZsh
-Install-ZshPlugins
+Install-Antidote
 Install-MiseCompletion
 
 if (-not (Get-Command zsh -ErrorAction SilentlyContinue)) {
